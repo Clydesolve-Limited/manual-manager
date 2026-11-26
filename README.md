@@ -230,12 +230,6 @@ whoever can connect has full read, write and delete over every stored manual.
     second read and write timeouts and graceful shutdown; the container runs as a non-root
     user (uid 10001).
 
-## Related projects
-
-- `job-lister`: the sibling application this project was modelled on. It shares the same
-  chi router, HTML template and gzip-upload architecture, with SQLite replacing PostgreSQL
-  and a single file per manual replacing job-lister's attachment model.
-
 ## License
 
 `manual-manager` is released under the MIT licence. See [LICENSE](LICENSE) for the full
