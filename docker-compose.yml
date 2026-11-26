@@ -1,0 +1,36 @@
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    ports:
+      # Published on all interfaces (LAN access). The app has NO authentication —
+      # anyone who can reach this port has full read/write/delete.
+      # For host-local access only, use: "127.0.0.1:6080:8080"
+      - "6080:8080"
+    environment:
+      PORT: "8080"
+    volumes:
+      # Existing deployments: these volumes contain root-owned files. Before the
+      # first start of the non-root (uid 10001) image, run once per volume:
+      #   docker run --rm -v manual-manager_manual_uploads:/v alpine:3.24 chown -R 10001:10001 /v
+      #   docker run --rm -v manual-manager_manual_db:/v alpine:3.24 chown -R 10001:10001 /v
+      # Fresh volumes need nothing — Docker seeds ownership from the image.
+      - manual_uploads:/app/uploads
+      - manual_db:/app/data
+    mem_limit: 256m
+    cpus: 1.0
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/ || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  manual_uploads:
+  manual_db:

@@ -1,0 +1,30 @@
+# golangci-lint v2 configuration (lint hygiene).
+#
+# Deliberately MINIMAL: ONE exclusion, and nothing else. Every default
+# linter (errcheck, govet, ineffassign, staticcheck, unused) stays fully
+# enabled for PRODUCTION code - no check that can catch a real bug in
+# shipped code is disabled or weakened here, and no production path is
+# exempted. No package-path or module-name entries: this module is
+# `manual-manager`, package `main`, so there is nothing to scope.
+# Ported from the approved reference (makeMKV .golangci.yml) with its
+# rationale, unchanged.
+version: "2"
+
+linters:
+  exclusions:
+    rules:
+      # The ONLY rule: errcheck in _test.go files.
+      #
+      # Rationale: the test-only errcheck class is fixture/teardown
+      # noise, not a signal - deferred Close on a handle the test
+      # opened (DB handles, t.TempDir files), best-effort cleanup, and
+      # helper writes whose error the test asserts on immediately
+      # afterwards. A close failure inside a fixture cannot mislead an
+      # assertion (the operation under test fails on its own), and
+      # hand-annotating every site would add `//nolint` clutter without
+      # adding coverage. The same class in production code is NOT
+      # exempted: production errcheck findings stay reported and must
+      # be fixed site by site with an inline rationale.
+      - path: '_test\.go'
+        linters:
+          - errcheck

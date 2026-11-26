@@ -1,0 +1,15 @@
+.git
+.gitignore
+*.db
+*.db-wal
+*.db-shm
+uploads/
+manual-manager
+backups/
+*.md
+.env
+.env.*
+Dockerfile
+docker-compose.yml
+Makefile
+*_test.go
