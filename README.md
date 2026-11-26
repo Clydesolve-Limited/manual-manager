@@ -222,7 +222,9 @@ whoever can connect has full read, write and delete over every stored manual.
   - Stored filenames must be local paths (checked with `filepath.IsLocal`) before any
     filesystem call, so a poisoned database row cannot escape `uploads/`.
   - Inline preview only serves `application/pdf` and `text/html`; every response carries
-    `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` and a
+    `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`
+    (never `no-referrer`, which nulls the serialized `Origin` on POST and would make the
+    CSRF check above reject legitimate uploads) and a
     `frame-ancestors 'self'` policy.
   - All SQL uses parameterised queries; handlers run under a 60 second timeout with 10
     second read and write timeouts and graceful shutdown; the container runs as a non-root

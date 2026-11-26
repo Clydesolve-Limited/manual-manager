@@ -48,12 +48,24 @@ func versionLine() string {
 }
 
 // securityHeaders sets hardening headers on every response before delegating
-// to the next handler: MIME-sniffing is disabled, no referrer is leaked, and
+// to the next handler: MIME-sniffing is disabled, cross-origin requests carry
+// only the bare origin as referrer (never path or query), and
 // framing/embedding is restricted to the app itself.
 func securityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("Referrer-Policy", "no-referrer")
+		// NEVER "harden" this back to no-referrer: per the Referrer Policy
+		// spec, no-referrer makes browsers serialize the origin as "null" on
+		// non-GET/HEAD requests, so every legitimate same-origin form POST
+		// arrives with Origin: null and sameOrigin below rejects it with a
+		// false 403 (this was the production POST /manuals 403). sameOrigin
+		// must not be loosened instead, because an attacker's sandboxed
+		// iframe also sends Origin: null. strict-origin-when-cross-origin is
+		// the modern browser default: it never leaks path or query
+		// cross-origin, sends only the bare origin cross-origin (which the
+		// client already reveals by connecting), and keeps Origin truthful
+		// so sameOrigin works.
+		w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
 		w.Header().Set("Content-Security-Policy", "frame-ancestors 'self'; object-src 'none'")
 		next.ServeHTTP(w, r)
 	})
@@ -83,6 +95,10 @@ func sameOrigin(next http.Handler) http.Handler {
 
 		u, err := url.Parse(origin)
 		if err != nil || u.Host == "" || !strings.EqualFold(u.Host, r.Host) {
+			// One greppable line before the 403: without it the only trace of
+			// a rejected upload was chi's access line and a bare 10-byte body.
+			log.Printf("csrf: rejected %s %s: origin=%q host=%q remote=%q",
+				r.Method, r.URL.Path, origin, r.Host, r.RemoteAddr)
 			http.Error(w, "Forbidden", http.StatusForbidden)
 			return
 		}

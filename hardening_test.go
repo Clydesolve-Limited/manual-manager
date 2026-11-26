@@ -153,8 +153,12 @@ func TestSecurityHeaders(t *testing.T) {
 	if got := rec.Header().Get("X-Content-Type-Options"); got != "nosniff" {
 		t.Errorf("X-Content-Type-Options = %q, want nosniff", got)
 	}
-	if got := rec.Header().Get("Referrer-Policy"); got != "no-referrer" {
-		t.Errorf("Referrer-Policy = %q, want no-referrer", got)
+	// no-referrer must never come back here: per the Referrer Policy spec it
+	// makes browsers serialize the origin as "null" on POST/PUT/DELETE, so
+	// sameOrigin would 403 every legitimate form upload (the production
+	// POST /manuals 403). See the comment on the Set call in securityHeaders.
+	if got := rec.Header().Get("Referrer-Policy"); got != "strict-origin-when-cross-origin" {
+		t.Errorf("Referrer-Policy = %q, want strict-origin-when-cross-origin", got)
 	}
 	if csp := rec.Header().Get("Content-Security-Policy"); !strings.Contains(csp, "frame-ancestors 'self'") {
 		t.Errorf("CSP = %q, want frame-ancestors 'self'", csp)
@@ -189,6 +193,29 @@ func TestSecurityHeaders(t *testing.T) {
 	}
 	if csp := pdfRec.Header().Get("Content-Security-Policy"); strings.Contains(csp, "sandbox") {
 		t.Errorf("PDF view CSP = %q, want no sandbox", csp)
+	}
+}
+
+// TestOriginNotNullingHeaders is a regression guard for the class of bug
+// behind the production POST /manuals 403: a Referrer-Policy of no-referrer
+// makes browsers serialize the origin as "null" on state-changing requests,
+// so sameOrigin rejects legitimate same-origin form posts. It also asserts
+// that non-view routes never carry a sandboxed CSP (the HTML view case is
+// already covered by TestSecurityHeaders above).
+func TestOriginNotNullingHeaders(t *testing.T) {
+	_, router := newTestServer(t)
+
+	for _, path := range []string{"/", "/manuals/new", "/api/manuals/"} {
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+
+		if got := rec.Header().Get("Referrer-Policy"); got == "no-referrer" {
+			t.Errorf("%s: Referrer-Policy = %q, must not be no-referrer (nulls Origin on POST and breaks sameOrigin)", path, got)
+		}
+		if csp := rec.Header().Get("Content-Security-Policy"); strings.Contains(csp, "sandbox") {
+			t.Errorf("%s: CSP = %q, must not sandbox non-view routes", path, csp)
+		}
 	}
 }
 
